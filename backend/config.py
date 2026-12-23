@@ -4,9 +4,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 from sqlalchemy import URL
 
+ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
 
 def get_database_url() -> URL:
-    load_dotenv(Path(__file__).with_name(".env"))
+    load_dotenv(ENV_FILE)
     return URL.create(
         "postgresql+psycopg",
         username=os.getenv("POSTGRES_USER", "learning_language"),
