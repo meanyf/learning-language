@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <title>Новый набор</title>
+  <style>
+    body {
+      box-sizing: border-box;
+      width: 280px;
+      margin: 0;
+      padding: 16px;
+      color: #172033;
+      background: #fff;
+      font: 14px/1.45 system-ui, sans-serif;
+    }
+    h1 { margin: 0 0 12px; font-size: 17px; }
+    form { display: grid; gap: 8px; }
+    input, button { box-sizing: border-box; padding: 7px 9px; border-radius: 6px; font: inherit; }
+    input { width: 100%; border: 1px solid #aeb9ca; }
+    button { border: 0; color: #fff; background: #1d4ed8; cursor: pointer; }
+    button:disabled { background: #475569; cursor: default; }
+    p { margin: 0; overflow-wrap: anywhere; }
+    p:not(:empty) { margin-top: 10px; }
+  </style>
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <h1>Новый набор</h1>
+  <form>
+    <label for="name">Название набора</label>
+    <input id="name" name="name" required>
+    <button type="submit">Создать</button>
+  </form>
+  <p role="status"></p>
+</body>
+</html>

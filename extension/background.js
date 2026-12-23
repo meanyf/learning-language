@@ -1,17 +1,47 @@
-const wordsUrl = "http://127.0.0.1:8000/words";
+const apiUrl = "http://127.0.0.1:8000";
+const wordsUrl = `${apiUrl}/words`;
+const wordSetsUrl = `${apiUrl}/word-sets`;
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type !== "save-word" && message?.type !== "get-translation") {
-    return;
+  let request;
+  switch (message?.type) {
+    case "save-word":
+      request = saveWord(message);
+      break;
+    case "get-translation":
+      request = getTranslation(message.wordId);
+      break;
+    case "list-word-sets":
+      request = listWordSets();
+      break;
+    case "create-word-set":
+      request = createWordSet(message.name);
+      break;
+    case "add-word-to-set":
+      request = addWordToSet(message.setId, message.wordId);
+      break;
+    default:
+      return;
   }
-
-  const request = message.type === "save-word" ? saveWord(message) : getTranslation(message.wordId);
   request.then(sendResponse, () => sendResponse({ ok: false }));
   return true;
 });
 
+function apiFetch(url, options) {
+  return fetch(url, {
+    credentials: "omit",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+    ...options,
+  });
+}
+
+function isValidId(id) {
+  return Number.isSafeInteger(id) && id > 0;
+}
+
 async function saveWord(message) {
-  const response = await fetch(wordsUrl, {
+  const response = await apiFetch(wordsUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -19,26 +49,19 @@ async function saveWord(message) {
       source_language: message.sourceLanguage,
       context: message.context,
     }),
-    credentials: "omit",
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
   });
   if (response.status !== 201) {
     return { ok: false };
   }
   const { id } = await response.json();
-  return { ok: Number.isSafeInteger(id) && id > 0, wordId: id };
+  return { ok: isValidId(id), wordId: id };
 }
 
 async function getTranslation(wordId) {
-  if (!Number.isSafeInteger(wordId) || wordId <= 0) {
+  if (!isValidId(wordId)) {
     return { ok: false };
   }
-  const response = await fetch(`${wordsUrl}/${wordId}/translation`, {
-    credentials: "omit",
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-  });
+  const response = await apiFetch(`${wordsUrl}/${wordId}/translation`);
   if (!response.ok) {
     return { ok: false };
   }
@@ -50,4 +73,37 @@ async function getTranslation(wordId) {
     context,
     contextTranslation: context_translation,
   };
+}
+
+async function listWordSets() {
+  const response = await apiFetch(wordSetsUrl);
+  if (!response.ok) {
+    return { ok: false };
+  }
+  const sets = await response.json();
+  const ok = Array.isArray(sets) && sets.every((set) =>
+    isValidId(set?.id) && typeof set.name === "string"
+  );
+  return { ok, sets };
+}
+
+async function createWordSet(name) {
+  const response = await apiFetch(wordSetsUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  if (response.status !== 201) {
+    return { ok: false };
+  }
+  const set = await response.json();
+  return { ok: isValidId(set?.id) && typeof set.name === "string", set };
+}
+
+async function addWordToSet(setId, wordId) {
+  if (!isValidId(setId) || !isValidId(wordId)) {
+    return { ok: false };
+  }
+  const response = await apiFetch(`${wordSetsUrl}/${setId}/words/${wordId}`, { method: "PUT" });
+  return { ok: response.status === 204 };
 }

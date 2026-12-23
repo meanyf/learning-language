@@ -92,6 +92,26 @@ function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
       border-top: 1px solid #e5eaf2;
     }
     .translation .context-translation { margin-top: 3px; color: #475569; }
+    .word-set-picker {
+      display: grid;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #e5eaf2;
+    }
+    .word-set-picker > [hidden] { display: none; }
+    .word-set-picker select {
+      min-width: 0;
+      width: 100%;
+      padding: 5px;
+      color: #172033;
+      background: #fff;
+      border: 1px solid #aeb9ca;
+      border-radius: 6px;
+      font: inherit;
+    }
+    .word-set-picker button { white-space: normal; }
+    .word-set-picker p { font-size: 12px; color: #475569; }
   `;
 
   const button = document.createElement("button");
@@ -118,6 +138,12 @@ function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
       if (savePopup?.element !== popup) {
         return;
       }
+      if (button.parentNode === shadow) {
+        const card = document.createElement("div");
+        card.className = "translation";
+        button.replaceWith(card);
+        card.append(button, createWordSetPicker(wordId, positionSavePopup));
+      }
       button.textContent = "Переводим…";
       positionSavePopup();
 
@@ -125,7 +151,7 @@ function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
       if (savePopup?.element !== popup) {
         return;
       }
-      button.replaceWith(createTranslationCard(word, result));
+      button.replaceWith(createTranslationDetails(word, result));
     } catch {
       if (savePopup?.element !== popup) {
         return;
@@ -142,9 +168,8 @@ function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
   positionSavePopup();
 }
 
-function createTranslationCard(word, { lemma, translation, context, contextTranslation }) {
+function createTranslationDetails(word, { lemma, translation, context, contextTranslation }) {
   const card = document.createElement("div");
-  card.className = "translation";
   card.setAttribute("role", "status");
 
   const heading = document.createElement("p");

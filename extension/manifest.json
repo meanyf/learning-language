@@ -8,10 +8,13 @@
   "background": {
     "service_worker": "background.js"
   },
+  "action": {
+    "default_popup": "popup.html"
+  },
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
-      "js": ["context.js", "content.js"]
+      "js": ["context.js", "word-sets.js", "content.js"]
     }
   ]
 }
