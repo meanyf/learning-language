@@ -1,25 +1,42 @@
 import os
 
-from celery import Celery
-from dotenv import load_dotenv
+from litellm import APIConnectionError, InternalServerError, RateLimitError, ServiceUnavailableError, Timeout
+from sqlalchemy.exc import OperationalError
 
-from backend.config import ENV_FILE
+from backend.db.translations import get_saved_translation, save_translation
+from backend.translation.queue import TRANSLATE_WORD_TASK, app
 from backend.translation.translator import PROVIDERS, TranslationError, translate_word
 
-load_dotenv(ENV_FILE)
 
-app = Celery(
-    "learning_language",
-    broker=os.getenv("CELERY_BROKER_URL", "amqp://guest:guest@127.0.0.1:5672//"),
+@app.task(
+    name=TRANSLATE_WORD_TASK,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    autoretry_for=(
+        APIConnectionError,
+        InternalServerError,
+        RateLimitError,
+        ServiceUnavailableError,
+        Timeout,
+        OperationalError,
+    ),
+    retry_backoff=True,
+    retry_kwargs={"max_retries": 5},
 )
-app.conf.update(
-    task_default_queue="translations",
-    broker_transport_options={"confirm_publish": True},
-)
+def translate_word_task(
+    word: str,
+    source_language: str,
+    target_language: str,
+    provider: str,
+    model: str,
+    *,
+    word_id: int | None = None,
+) -> str:
+    if word_id is not None:
+        saved = get_saved_translation(word_id, target_language)
+        if saved is not None:
+            return saved
 
-
-@app.task(name="translation.translate_word", acks_late=True, reject_on_worker_lost=True)
-def translate_word_task(word: str, source_language: str, target_language: str, provider: str, model: str) -> str:
     if provider not in PROVIDERS:
         raise TranslationError(f"Choose a provider from {', '.join(PROVIDERS)}.")
 
@@ -28,4 +45,7 @@ def translate_word_task(word: str, source_language: str, target_language: str, p
     if not api_key:
         raise TranslationError(f"Set {key_name} in the worker environment.")
 
-    return translate_word(word, source_language, target_language, provider=provider, model=model, api_key=api_key)
+    translation = translate_word(word, source_language, target_language, provider=provider, model=model, api_key=api_key)
+    if word_id is not None:
+        save_translation(word_id, target_language, translation)
+    return translation
