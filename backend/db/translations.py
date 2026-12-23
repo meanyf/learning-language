@@ -46,6 +46,21 @@ def mark_translation_queued(connection: Connection, word_id: int, target_languag
     )
 
 
+def find_word_translation(word_id: int) -> RowMapping | None:
+    with get_engine().connect() as connection:
+        return connection.execute(
+            text(
+                """
+                SELECT translation FROM translations
+                WHERE word_id = :word_id
+                ORDER BY target_language
+                LIMIT 1
+                """
+            ),
+            {"word_id": word_id},
+        ).mappings().one_or_none()
+
+
 def get_saved_translation(word_id: int, target_language: str) -> str | None:
     with get_engine().connect() as connection:
         return connection.execute(

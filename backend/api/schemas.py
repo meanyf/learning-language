@@ -15,3 +15,7 @@ class WordCreate(BaseModel):
 
 class WordCreated(BaseModel):
     id: int
+
+
+class WordTranslation(BaseModel):
+    translation: str | None
