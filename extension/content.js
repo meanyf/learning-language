@@ -58,39 +58,64 @@ function showSavePopup(word, sourceLanguage, range, rectIndex) {
 
   const style = document.createElement("style");
   style.textContent = `
-    button {
+    button, .translation {
       padding: 5px 9px;
       border: 0;
       border-radius: 6px;
       background: #1d4ed8;
       color: #fff;
       font: 600 12px/1.4 system-ui, sans-serif;
-      white-space: nowrap;
-      cursor: pointer;
     }
+    button { white-space: nowrap; cursor: pointer; }
     button:disabled { background: #374151; cursor: default; }
+    .translation {
+      display: block;
+      max-width: min(320px, calc(100vw - 26px));
+      overflow-wrap: anywhere;
+    }
   `;
 
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Сохранить";
+  let wordId;
   button.addEventListener("click", async (event) => {
     if (!event.isTrusted || button.disabled) {
       return;
     }
 
     button.disabled = true;
-    button.textContent = "Сохраняем…";
+    button.textContent = wordId ? "Переводим…" : "Сохраняем…";
     positionSavePopup();
 
     try {
-      const result = await chrome.runtime.sendMessage({ type: "save-word", word, sourceLanguage });
-      if (!result?.ok) {
-        throw new Error("Word save request failed");
+      if (!wordId) {
+        const result = await chrome.runtime.sendMessage({ type: "save-word", word, sourceLanguage });
+        if (!result?.ok) {
+          throw new Error("Word save request failed");
+        }
+        wordId = result.wordId;
       }
-      button.textContent = "Сохранено";
+      if (savePopup?.element !== popup) {
+        return;
+      }
+      button.textContent = "Переводим…";
+      positionSavePopup();
+
+      const translation = await waitForTranslation(wordId, popup);
+      if (savePopup?.element !== popup) {
+        return;
+      }
+      const label = document.createElement("span");
+      label.className = "translation";
+      label.setAttribute("role", "status");
+      label.textContent = translation;
+      button.replaceWith(label);
     } catch {
-      button.textContent = "Ошибка. Повторить";
+      if (savePopup?.element !== popup) {
+        return;
+      }
+      button.textContent = wordId ? "Проверить перевод" : "Ошибка. Повторить";
       button.disabled = false;
     }
     positionSavePopup();
@@ -100,6 +125,23 @@ function showSavePopup(word, sourceLanguage, range, rectIndex) {
   document.documentElement.append(popup);
   savePopup = { element: popup, range, rectIndex };
   positionSavePopup();
+}
+
+async function waitForTranslation(wordId, popup) {
+  const deadline = Date.now() + 60000;
+  while (savePopup?.element === popup && Date.now() < deadline) {
+    const result = await chrome.runtime.sendMessage({ type: "get-translation", wordId });
+    if (!result?.ok) {
+      throw new Error("Translation request failed");
+    }
+    if (result.translation !== null) {
+      return result.translation;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  if (savePopup?.element === popup) {
+    throw new Error("Translation is still pending");
+  }
 }
 
 function hideSavePopup() {
