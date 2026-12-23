@@ -8,17 +8,19 @@ class TranslationRequestNotFound(LookupError):
     pass
 
 
-def get_word_translation(word_id: int) -> str | None:
+def get_word_translation(word_id: int) -> dict[str, str | None]:
     """Получить результат существующей заявки на перевод слова."""
     request = find_word_translation(word_id)
     if request is None:
         raise TranslationRequestNotFound(word_id)
-    return request["translation"]
+    if request["context"] is None:
+        return {"translation": request["translation"]}
+    return dict(request)
 
 
-def save_word(word: str, source_language: str) -> int:
+def save_word(word: str, source_language: str, context: str | None = None) -> int:
     settings = get_translation_settings()
     with get_engine().begin() as connection:
-        word_id = insert_word(connection, word, source_language)
+        word_id = insert_word(connection, word, source_language, context)
         insert_translation_request(connection, word_id, settings.target_language, settings.provider, settings.model)
     return word_id

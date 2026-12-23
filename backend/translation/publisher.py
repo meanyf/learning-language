@@ -19,7 +19,10 @@ def _publish_translation() -> bool:
         if request is None:
             return False
 
-        app.send_task(TRANSLATE_WORD_TASK, kwargs=dict(request), retry=False, confirm_timeout=5)
+        task_args = dict(request)
+        if task_args["context"] is None:
+            del task_args["context"]
+        app.send_task(TRANSLATE_WORD_TASK, kwargs=task_args, retry=False, confirm_timeout=5)
         mark_translation_queued(connection, request["word_id"], request["target_language"])
     return True
 

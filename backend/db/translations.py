@@ -22,7 +22,7 @@ def get_unpublished_translation(connection: Connection) -> RowMapping | None:
     return connection.execute(
         text(
             """
-            SELECT t.word_id, t.target_language, t.provider, t.model, w.word, w.source_language
+            SELECT t.word_id, t.target_language, t.provider, t.model, w.word, w.source_language, w.context
             FROM translations AS t
             JOIN words AS w ON w.id = t.word_id
             WHERE t.queued_at IS NULL
@@ -51,9 +51,11 @@ def find_word_translation(word_id: int) -> RowMapping | None:
         return connection.execute(
             text(
                 """
-                SELECT translation FROM translations
-                WHERE word_id = :word_id
-                ORDER BY target_language
+                SELECT t.translation, t.lemma, w.context, t.context_translation
+                FROM translations AS t
+                JOIN words AS w ON w.id = t.word_id
+                WHERE t.word_id = :word_id
+                ORDER BY t.target_language
                 LIMIT 1
                 """
             ),
@@ -74,14 +76,28 @@ def get_saved_translation(word_id: int, target_language: str) -> str | None:
         ).scalar_one()
 
 
-def save_translation(word_id: int, target_language: str, translation: str) -> None:
+def save_translation(
+    word_id: int,
+    target_language: str,
+    translation: str,
+    *,
+    lemma: str | None = None,
+    context_translation: str | None = None,
+) -> None:
     with get_engine().begin() as connection:
         connection.execute(
             text(
                 """
-                UPDATE translations SET translation = :translation
+                UPDATE translations
+                SET translation = :translation, lemma = :lemma, context_translation = :context_translation
                 WHERE word_id = :word_id AND target_language = :target_language AND translation IS NULL
                 """
             ),
-            {"word_id": word_id, "target_language": target_language, "translation": translation},
+            {
+                "word_id": word_id,
+                "target_language": target_language,
+                "translation": translation,
+                "lemma": lemma,
+                "context_translation": context_translation,
+            },
         )
