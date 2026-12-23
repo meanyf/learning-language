@@ -17,6 +17,7 @@ async function saveWord(message) {
     body: JSON.stringify({
       word: message.word,
       source_language: message.sourceLanguage,
+      context: message.context,
     }),
     credentials: "omit",
     redirect: "error",
@@ -41,6 +42,12 @@ async function getTranslation(wordId) {
   if (!response.ok) {
     return { ok: false };
   }
-  const { translation } = await response.json();
-  return { ok: translation === null || typeof translation === "string", translation };
+  const { translation, lemma, context, context_translation } = await response.json();
+  return {
+    ok: translation === null || typeof translation === "string",
+    translation,
+    lemma,
+    context,
+    contextTranslation: context_translation,
+  };
 }

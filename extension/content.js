@@ -36,7 +36,8 @@ document.addEventListener("click", (event) => {
       console.log("[Word Click]", word.segment);
       const sourceLanguage = textNode.parentElement?.closest("[lang]")
         ?.getAttribute("lang")?.trim() || "und";
-      showSavePopup(word.segment, sourceLanguage, range, rectIndex);
+      const context = getWordContext(textNode, word.index);
+      showSavePopup(word.segment, sourceLanguage, context, range, rectIndex);
       return;
     }
   }
@@ -51,14 +52,14 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("scroll", positionSavePopup, { capture: true, passive: true });
 window.addEventListener("resize", positionSavePopup);
 
-function showSavePopup(word, sourceLanguage, range, rectIndex) {
+function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
   const popup = document.createElement("div");
   popup.style.cssText = "all: initial; position: fixed; z-index: 2147483647;";
   const shadow = popup.attachShadow({ mode: "closed" });
 
   const style = document.createElement("style");
   style.textContent = `
-    button, .translation {
+    button {
       padding: 5px 9px;
       border: 0;
       border-radius: 6px;
@@ -69,10 +70,28 @@ function showSavePopup(word, sourceLanguage, range, rectIndex) {
     button { white-space: nowrap; cursor: pointer; }
     button:disabled { background: #374151; cursor: default; }
     .translation {
-      display: block;
-      max-width: min(320px, calc(100vw - 26px));
+      box-sizing: border-box;
+      width: max-content;
+      max-width: min(320px, calc(100vw - 8px));
+      max-height: var(--popup-max-height, calc(100vh - 8px));
+      overflow: auto;
+      overscroll-behavior: contain;
       overflow-wrap: anywhere;
+      padding: 10px 12px;
+      border: 1px solid #dbe3ef;
+      border-radius: 8px;
+      background: #fff;
+      color: #172033;
+      box-shadow: 0 4px 16px #17203326;
+      font: 400 14px/1.45 system-ui, sans-serif;
     }
+    .translation p { margin: 0; }
+    .translation .context {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #e5eaf2;
+    }
+    .translation .context-translation { margin-top: 3px; color: #475569; }
   `;
 
   const button = document.createElement("button");
@@ -90,7 +109,7 @@ function showSavePopup(word, sourceLanguage, range, rectIndex) {
 
     try {
       if (!wordId) {
-        const result = await chrome.runtime.sendMessage({ type: "save-word", word, sourceLanguage });
+        const result = await chrome.runtime.sendMessage({ type: "save-word", word, sourceLanguage, context });
         if (!result?.ok) {
           throw new Error("Word save request failed");
         }
@@ -102,15 +121,11 @@ function showSavePopup(word, sourceLanguage, range, rectIndex) {
       button.textContent = "Переводим…";
       positionSavePopup();
 
-      const translation = await waitForTranslation(wordId, popup);
+      const result = await waitForTranslation(wordId, popup);
       if (savePopup?.element !== popup) {
         return;
       }
-      const label = document.createElement("span");
-      label.className = "translation";
-      label.setAttribute("role", "status");
-      label.textContent = translation;
-      button.replaceWith(label);
+      button.replaceWith(createTranslationCard(word, result));
     } catch {
       if (savePopup?.element !== popup) {
         return;
@@ -127,6 +142,32 @@ function showSavePopup(word, sourceLanguage, range, rectIndex) {
   positionSavePopup();
 }
 
+function createTranslationCard(word, { lemma, translation, context, contextTranslation }) {
+  const card = document.createElement("div");
+  card.className = "translation";
+  card.setAttribute("role", "status");
+
+  const heading = document.createElement("p");
+  const dictionaryWord = document.createElement("strong");
+  dictionaryWord.textContent = lemma || word;
+  heading.append(dictionaryWord, ` — ${translation}`);
+  card.append(heading);
+
+  if (context) {
+    const example = document.createElement("p");
+    example.className = "context";
+    example.textContent = context;
+    card.append(example);
+  }
+  if (contextTranslation) {
+    const exampleTranslation = document.createElement("p");
+    exampleTranslation.className = "context-translation";
+    exampleTranslation.textContent = contextTranslation;
+    card.append(exampleTranslation);
+  }
+  return card;
+}
+
 async function waitForTranslation(wordId, popup) {
   const deadline = Date.now() + 60000;
   while (savePopup?.element === popup && Date.now() < deadline) {
@@ -135,7 +176,7 @@ async function waitForTranslation(wordId, popup) {
       throw new Error("Translation request failed");
     }
     if (result.translation !== null) {
-      return result.translation;
+      return result;
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
@@ -171,9 +212,12 @@ function positionSavePopup() {
   }
 
   const gap = 4;
+  const spaceBelow = clientHeight - Math.max(0, word.bottom) - 2 * gap;
+  const spaceAbove = Math.min(clientHeight, word.top) - 2 * gap;
+  element.style.setProperty("--popup-max-height", `${Math.max(0, spaceAbove, spaceBelow)}px`);
   const { width, height } = element.getBoundingClientRect();
   const belowWord = word.bottom + gap;
-  const top = belowWord + height <= clientHeight - gap
+  const top = height <= spaceBelow || spaceBelow >= spaceAbove
     ? belowWord
     : word.top - height - gap;
   element.style.left = `${Math.max(gap, Math.min(word.left, clientWidth - width - gap))}px`;
