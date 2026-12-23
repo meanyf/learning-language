@@ -34,8 +34,7 @@ class WordSet(BaseModel):
     name: str
 
 
-class WordSetWord(BaseModel):
+class WordSetWord(WordTranslation):
     id: int
     word: str
     source_language: str
-    context: str | None

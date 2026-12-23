@@ -43,15 +43,24 @@ def insert_word_set_item(set_id: int, word_id: int) -> bool:
 
 
 def find_word_set_words(set_id: int) -> list[RowMapping] | None:
-    """Вернуть слова набора или None, если набор отсутствует."""
+    """Вернуть слова набора с переводами или None, если набор отсутствует."""
     with get_engine().connect() as connection:
         rows = connection.execute(
             text(
                 """
-                SELECT words.id, words.word, words.source_language, words.context
+                SELECT words.id, words.word, words.source_language, words.context,
+                       selected_translation.translation, selected_translation.lemma,
+                       selected_translation.context_translation
                 FROM word_sets
                 LEFT JOIN word_set_items ON word_set_items.set_id = word_sets.id
                 LEFT JOIN words ON words.id = word_set_items.word_id
+                LEFT JOIN LATERAL (
+                    SELECT translation, lemma, context_translation
+                    FROM translations
+                    WHERE word_id = words.id
+                    ORDER BY target_language
+                    LIMIT 1
+                ) AS selected_translation ON TRUE
                 WHERE word_sets.id = :set_id
                 ORDER BY words.id
                 """
