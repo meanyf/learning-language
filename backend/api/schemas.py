@@ -23,3 +23,19 @@ class WordTranslation(BaseModel):
     lemma: str | None = None
     context: str | None = None
     context_translation: str | None = None
+
+
+class WordSetCreate(BaseModel):
+    name: NonEmptyText
+
+
+class WordSet(BaseModel):
+    id: int
+    name: str
+
+
+class WordSetWord(BaseModel):
+    id: int
+    word: str
+    source_language: str
+    context: str | None

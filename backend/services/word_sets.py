@@ -1,0 +1,27 @@
+from backend.db.word_sets import find_word_set_words, insert_word_set, insert_word_set_item
+
+
+class WordSetNotFound(LookupError):
+    pass
+
+
+class WordSetItemTargetNotFound(LookupError):
+    pass
+
+
+def create_word_set(name: str) -> int:
+    return insert_word_set(name)
+
+
+def add_word_to_set(set_id: int, word_id: int) -> None:
+    """Добавить сохранённое слово в набор."""
+    if not insert_word_set_item(set_id, word_id):
+        raise WordSetItemTargetNotFound(set_id, word_id)
+
+
+def get_word_set_words(set_id: int) -> list[dict[str, int | str | None]]:
+    """Получить сохранённые слова набора."""
+    words = find_word_set_words(set_id)
+    if words is None:
+        raise WordSetNotFound(set_id)
+    return [dict(word) for word in words]

@@ -1,0 +1,56 @@
+from psycopg.errors import ForeignKeyViolation
+from sqlalchemy import text
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.exc import IntegrityError
+
+from backend.db.connection import get_engine
+
+
+def insert_word_set(name: str) -> int:
+    with get_engine().begin() as connection:
+        return connection.execute(
+            text("INSERT INTO word_sets (name) VALUES (:name) RETURNING id"),
+            {"name": name},
+        ).scalar_one()
+
+
+def insert_word_set_item(set_id: int, word_id: int) -> bool:
+    """Вернуть False, если набор или слово отсутствует."""
+    try:
+        with get_engine().begin() as connection:
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO word_set_items (set_id, word_id)
+                    VALUES (:set_id, :word_id)
+                    ON CONFLICT (set_id, word_id) DO NOTHING
+                    """
+                ),
+                {"set_id": set_id, "word_id": word_id},
+            )
+    except IntegrityError as error:
+        if isinstance(error.orig, ForeignKeyViolation):
+            return False
+        raise
+    return True
+
+
+def find_word_set_words(set_id: int) -> list[RowMapping] | None:
+    """Вернуть слова набора или None, если набор отсутствует."""
+    with get_engine().connect() as connection:
+        rows = connection.execute(
+            text(
+                """
+                SELECT words.id, words.word, words.source_language, words.context
+                FROM word_sets
+                LEFT JOIN word_set_items ON word_set_items.set_id = word_sets.id
+                LEFT JOIN words ON words.id = word_set_items.word_id
+                WHERE word_sets.id = :set_id
+                ORDER BY words.id
+                """
+            ),
+            {"set_id": set_id},
+        ).mappings().all()
+    if not rows:
+        return None
+    return [word for word in rows if word["id"] is not None]
