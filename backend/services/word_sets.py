@@ -1,4 +1,4 @@
-from backend.db.word_sets import find_word_set_words, insert_word_set, insert_word_set_item
+from backend.db.word_sets import find_word_set_words, find_word_sets, insert_word_set, insert_word_set_item
 
 
 class WordSetNotFound(LookupError):
@@ -7,6 +7,11 @@ class WordSetNotFound(LookupError):
 
 class WordSetItemTargetNotFound(LookupError):
     pass
+
+
+def get_word_sets() -> list[dict[str, int | str]]:
+    """Получить список наборов слов."""
+    return [dict(word_set) for word_set in find_word_sets()]
 
 
 def create_word_set(name: str) -> int:

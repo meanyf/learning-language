@@ -6,6 +6,13 @@ from sqlalchemy.exc import IntegrityError
 from backend.db.connection import get_engine
 
 
+def find_word_sets() -> list[RowMapping]:
+    with get_engine().connect() as connection:
+        return list(connection.execute(
+            text("SELECT id, name FROM word_sets ORDER BY id"),
+        ).mappings())
+
+
 def insert_word_set(name: str) -> int:
     with get_engine().begin() as connection:
         return connection.execute(

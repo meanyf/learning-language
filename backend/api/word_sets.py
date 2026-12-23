@@ -9,6 +9,11 @@ router = APIRouter(prefix="/word-sets")
 DatabaseId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
+@router.get("")
+def read_word_sets() -> list[WordSet]:
+    return [WordSet(**word_set) for word_set in word_sets.get_word_sets()]
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_word_set(payload: WordSetCreate) -> WordSet:
     set_id = word_sets.create_word_set(payload.name)
