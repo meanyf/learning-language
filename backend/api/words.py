@@ -8,7 +8,7 @@ router = APIRouter()
 
 @router.post("/words", status_code=status.HTTP_201_CREATED)
 def create_word(payload: WordCreate) -> WordCreated:
-    word_id = save_word(word=payload.word, source_language=payload.source_language, context=payload.context)
+    word_id = save_word(**payload.model_dump())
     return WordCreated(id=word_id)
 
 

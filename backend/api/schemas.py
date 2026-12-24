@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 NonEmptyText = Annotated[
     str,
@@ -12,6 +12,18 @@ class WordCreate(BaseModel):
     word: NonEmptyText
     source_language: NonEmptyText
     context: NonEmptyText | None = None
+    context_words: list[NonEmptyText] | None = None
+    word_position: int | None = Field(default=None, ge=1, strict=True)
+
+    @model_validator(mode="after")
+    def validate_sentence_selection(self) -> "WordCreate":
+        if self.context_words is None and self.word_position is None:
+            return self
+        if self.context is None or self.context_words is None or self.word_position is None:
+            raise ValueError("context, context_words and word_position are required for sentence translation.")
+        if self.word_position > len(self.context_words) or self.context_words[self.word_position - 1] != self.word:
+            raise ValueError("word_position must point to word in context_words.")
+        return self
 
 
 class WordCreated(BaseModel):

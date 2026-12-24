@@ -22,7 +22,8 @@ def get_unpublished_translation(connection: Connection) -> RowMapping | None:
     return connection.execute(
         text(
             """
-            SELECT t.word_id, t.target_language, t.provider, t.model, w.word, w.source_language, w.context
+            SELECT t.word_id, t.target_language, t.provider, t.model, w.word, w.source_language,
+                   w.context, w.context_words, w.word_position
             FROM translations AS t
             JOIN words AS w ON w.id = t.word_id
             WHERE t.queued_at IS NULL
