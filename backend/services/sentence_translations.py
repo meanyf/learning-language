@@ -32,8 +32,9 @@ def get_sentence_word_translation(
         "model": model,
         "prompt_version": SENTENCE_PROMPT_VERSION,
     }
+    word = context_words[word_position - 1]
     key_data = json.dumps(
-        {**metadata, "context_words": context_words, "word_position": word_position},
+        {**metadata, "word": word, "word_occurrence": context_words[:word_position].count(word)},
         sort_keys=True,
         ensure_ascii=False,
     )

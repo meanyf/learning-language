@@ -48,9 +48,16 @@ function getSentenceSelection(textNode, wordOffset) {
     return undefined;
   }
 
-  const start = text.lastIndexOf(contextBoundary, clickedIndex) + 1;
+  const start = Math.max(
+    text.lastIndexOf(contextBoundary, clickedIndex),
+    text.lastIndexOf(";", clickedIndex)
+  ) + 1;
   const nextBoundary = text.indexOf(contextBoundary, clickedIndex);
-  const end = nextBoundary === -1 ? text.length : nextBoundary;
+  const nextSemicolon = text.indexOf(";", clickedIndex);
+  const end = Math.min(
+    nextBoundary === -1 ? text.length : nextBoundary,
+    nextSemicolon === -1 ? text.length : nextSemicolon + 1
+  );
   const indexInBlock = clickedIndex - start;
   const sentence = contextSentenceSegmenter.segment(text.slice(start, end)).containing(indexInBlock);
   if (!sentence) {

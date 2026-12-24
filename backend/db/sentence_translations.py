@@ -13,7 +13,8 @@ def find_sentence_translation(connection: Connection, cache_key: bytes) -> RowMa
     return connection.execute(
         text(
             """
-            SELECT words->0->>'translation' AS translation,
+            SELECT words->0->>'lemma' AS lemma,
+                   words->0->>'translation' AS translation,
                    fragments->0->>'example' AS example,
                    fragments->0->>'example_translation' AS example_translation
             FROM sentence_translations
@@ -34,6 +35,7 @@ def insert_sentence_translation(
     provider: str,
     model: str,
     prompt_version: int,
+    lemma: str,
     translation: str,
     example: str,
     example_translation: str,
@@ -59,7 +61,7 @@ def insert_sentence_translation(
             "provider": provider,
             "model": model,
             "prompt_version": prompt_version,
-            "words": [{"translation": translation}],
+            "words": [{"lemma": lemma, "translation": translation}],
             "fragments": [{"example": example, "example_translation": example_translation}],
         },
     )
