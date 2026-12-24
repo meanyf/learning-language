@@ -6,7 +6,7 @@ from sqlalchemy.exc import OperationalError
 from backend.db.translations import get_saved_translation, save_translation
 from backend.services.sentence_translations import get_sentence_word_translation
 from backend.translation.queue import TRANSLATE_WORD_TASK, app
-from backend.translation.schemas import ContextualTranslation
+from backend.translation.schemas import ContextualTranslation, SentenceTranslation
 from backend.translation.translator import PROVIDERS, TranslationError, translate_sentence, translate_word
 
 
@@ -60,7 +60,7 @@ def translate_word_task(
         result = get_sentence_word_translation(
             context, context_words, word_position, source_language, target_language, provider=provider, model=model,
             translate=lambda: translate_sentence(
-                context, context_words, source_language, target_language, provider=provider, model=model,
+                context, context_words, word_position, source_language, target_language, provider=provider, model=model,
                 api_key=_get_provider_api_key(provider),
             ),
         )
@@ -69,12 +69,9 @@ def translate_word_task(
             word, source_language, target_language, provider=provider, model=model,
             api_key=_get_provider_api_key(provider), context=context,
         )
-    if isinstance(result, ContextualTranslation):
+    if isinstance(result, (ContextualTranslation, SentenceTranslation)):
         if word_id is not None:
-            save_translation(
-                word_id, target_language, result.translation, lemma=result.lemma,
-                context_translation=result.context_translation,
-            )
+            save_translation(word_id, target_language, **result.model_dump())
         return result.translation
     if word_id is not None:
         save_translation(word_id, target_language, result)

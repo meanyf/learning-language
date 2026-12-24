@@ -67,13 +67,13 @@ async function getTranslation(wordId) {
   if (!response.ok) {
     return { ok: false };
   }
-  const { translation, lemma, context, context_translation } = await response.json();
+  const { translation, lemma, context, context_translation, example, example_translation } = await response.json();
   return {
     ok: translation === null || typeof translation === "string",
     translation,
     lemma,
-    context,
-    contextTranslation: context_translation,
+    context: example ?? context,
+    contextTranslation: example_translation ?? context_translation,
   };
 }
 

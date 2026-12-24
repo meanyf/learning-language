@@ -52,7 +52,7 @@ def find_word_translation(word_id: int) -> RowMapping | None:
         return connection.execute(
             text(
                 """
-                SELECT t.translation, t.lemma, w.context, t.context_translation
+                SELECT t.translation, t.lemma, w.context, t.context_translation, t.example, t.example_translation
                 FROM translations AS t
                 JOIN words AS w ON w.id = t.word_id
                 WHERE t.word_id = :word_id
@@ -84,13 +84,16 @@ def save_translation(
     *,
     lemma: str | None = None,
     context_translation: str | None = None,
+    example: str | None = None,
+    example_translation: str | None = None,
 ) -> None:
     with get_engine().begin() as connection:
         connection.execute(
             text(
                 """
                 UPDATE translations
-                SET translation = :translation, lemma = :lemma, context_translation = :context_translation
+                SET translation = :translation, lemma = :lemma, context_translation = :context_translation,
+                    example = :example, example_translation = :example_translation
                 WHERE word_id = :word_id AND target_language = :target_language AND translation IS NULL
                 """
             ),
@@ -100,5 +103,7 @@ def save_translation(
                 "translation": translation,
                 "lemma": lemma,
                 "context_translation": context_translation,
+                "example": example,
+                "example_translation": example_translation,
             },
         )

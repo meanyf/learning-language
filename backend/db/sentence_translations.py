@@ -11,7 +11,15 @@ def lock_sentence_translation(connection: Connection, cache_key: bytes) -> None:
 
 def find_sentence_translation(connection: Connection, cache_key: bytes) -> RowMapping | None:
     return connection.execute(
-        text("SELECT context_translation, words FROM sentence_translations WHERE cache_key = :cache_key"),
+        text(
+            """
+            SELECT words->0->>'translation' AS translation,
+                   fragments->0->>'example' AS example,
+                   fragments->0->>'example_translation' AS example_translation
+            FROM sentence_translations
+            WHERE cache_key = :cache_key
+            """
+        ),
         {"cache_key": cache_key},
     ).mappings().one_or_none()
 
@@ -26,22 +34,23 @@ def insert_sentence_translation(
     provider: str,
     model: str,
     prompt_version: int,
-    context_translation: str,
-    words: list[dict],
+    translation: str,
+    example: str,
+    example_translation: str,
 ) -> None:
     connection.execute(
         text(
             """
             INSERT INTO sentence_translations (
                 cache_key, sentence, source_language, target_language, provider, model,
-                prompt_version, context_translation, words
+                prompt_version, words, fragments
             )
             VALUES (
                 :cache_key, :sentence, :source_language, :target_language, :provider, :model,
-                :prompt_version, :context_translation, :words
+                :prompt_version, :words, :fragments
             )
             """
-        ).bindparams(bindparam("words", type_=JSONB)),
+        ).bindparams(bindparam("words", type_=JSONB), bindparam("fragments", type_=JSONB)),
         {
             "cache_key": cache_key,
             "sentence": sentence,
@@ -50,7 +59,7 @@ def insert_sentence_translation(
             "provider": provider,
             "model": model,
             "prompt_version": prompt_version,
-            "context_translation": context_translation,
-            "words": words,
+            "words": [{"translation": translation}],
+            "fragments": [{"example": example, "example_translation": example_translation}],
         },
     )

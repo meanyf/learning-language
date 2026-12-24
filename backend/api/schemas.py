@@ -35,6 +35,8 @@ class WordTranslation(BaseModel):
     lemma: str | None = None
     context: str | None = None
     context_translation: str | None = None
+    example: str | None = None
+    example_translation: str | None = None
 
 
 class WordSetCreate(BaseModel):

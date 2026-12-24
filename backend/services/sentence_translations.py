@@ -8,7 +8,7 @@ from backend.db.sentence_translations import (
     insert_sentence_translation,
     lock_sentence_translation,
 )
-from backend.translation.schemas import ContextualTranslation, SentenceTranslation
+from backend.translation.schemas import SentenceTranslation
 from backend.translation.translator import SENTENCE_PROMPT_VERSION
 
 
@@ -22,8 +22,8 @@ def get_sentence_word_translation(
     provider: str,
     model: str,
     translate: Callable[[], SentenceTranslation],
-) -> ContextualTranslation:
-    """Получить карточку из кэша или заполнить кэш разбором предложения."""
+) -> SentenceTranslation:
+    """Получить из кэша перевод для выбранной позиции в предложении."""
     metadata = {
         "sentence": sentence,
         "source_language": source_language,
@@ -32,7 +32,11 @@ def get_sentence_word_translation(
         "model": model,
         "prompt_version": SENTENCE_PROMPT_VERSION,
     }
-    key_data = json.dumps({**metadata, "context_words": context_words}, sort_keys=True, ensure_ascii=False)
+    key_data = json.dumps(
+        {**metadata, "context_words": context_words, "word_position": word_position},
+        sort_keys=True,
+        ensure_ascii=False,
+    )
     cache_key = sha256(key_data.encode("utf-8")).digest()
 
     with get_engine().begin() as connection:
@@ -41,10 +45,5 @@ def get_sentence_word_translation(
         if cached is None:
             result = translate()
             insert_sentence_translation(connection, cache_key, **metadata, **result.model_dump())
-        else:
-            result = SentenceTranslation.model_validate(dict(cached))
-
-    selected = result.words[word_position - 1]
-    return ContextualTranslation(
-        lemma=selected.lemma, translation=selected.translation, context_translation=result.context_translation,
-    )
+            return result
+        return SentenceTranslation.model_validate(dict(cached))

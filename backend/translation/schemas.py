@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 
 class _WordMeaning(BaseModel):
@@ -14,14 +14,11 @@ class ContextualTranslation(_WordMeaning):
     context_translation: str
 
 
-class SentenceWordTranslation(_WordMeaning):
-    position: int = Field(ge=1)
-
-
 class SentenceTranslation(BaseModel):
-    """Перевод предложения и карточки слов по их позициям."""
+    """Словарный перевод слова, цитата из предложения и её перевод."""
 
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True, str_min_length=1)
 
-    context_translation: str
-    words: list[SentenceWordTranslation]
+    translation: str
+    example: str
+    example_translation: str

@@ -15,7 +15,10 @@ def get_word_translation(word_id: int) -> dict[str, str | None]:
         raise TranslationRequestNotFound(word_id)
     if request["context"] is None:
         return {"translation": request["translation"]}
-    return dict(request)
+    result = dict(request)
+    if result["example"] is None:
+        del result["example"], result["example_translation"]
+    return result
 
 
 def save_word(
