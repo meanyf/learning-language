@@ -5,7 +5,7 @@ from backend.db.connection import get_engine
 PronunciationKey = tuple[str, str]
 
 
-def find_pronunciations(keys: set[PronunciationKey]) -> dict[PronunciationKey, str]:
+def find_pronunciations(keys: set[PronunciationKey]) -> dict[PronunciationKey, str | None]:
     """Загрузить сохранённые транскрипции одним запросом."""
     if not keys:
         return {}
@@ -17,7 +17,7 @@ def find_pronunciations(keys: set[PronunciationKey]) -> dict[PronunciationKey, s
         return {(language, term): ipa for language, term, ipa in rows}
 
 
-def insert_pronunciations(pronunciations: dict[PronunciationKey, str]) -> None:
+def insert_pronunciations(pronunciations: dict[PronunciationKey, str | None]) -> None:
     """Сохранить новые транскрипции, учитывая параллельные запросы."""
     if not pronunciations:
         return
