@@ -33,11 +33,14 @@ document.addEventListener("click", (event) => {
     );
 
     if (rectIndex !== -1) {
-      console.log("[Word Click]", word.segment);
+      const sentenceSelection = getSentenceSelection(textNode, index);
+      const selectedWord = sentenceSelection
+        ? sentenceSelection.contextWords[sentenceSelection.wordPosition - 1]
+        : word.segment;
+      console.log("[Word Click]", selectedWord);
       const sourceLanguage = textNode.parentElement?.closest("[lang]")
         ?.getAttribute("lang")?.trim() || "und";
-      const context = getWordContext(textNode, word.index);
-      showSavePopup(word.segment, sourceLanguage, context, range, rectIndex);
+      showSavePopup(selectedWord, sourceLanguage, sentenceSelection, range, rectIndex);
       return;
     }
   }
@@ -52,7 +55,7 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("scroll", positionSavePopup, { capture: true, passive: true });
 window.addEventListener("resize", positionSavePopup);
 
-function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
+function showSavePopup(word, sourceLanguage, sentenceSelection, range, rectIndex) {
   const popup = document.createElement("div");
   popup.style.cssText = "all: initial; position: fixed; z-index: 2147483647;";
   const shadow = popup.attachShadow({ mode: "closed" });
@@ -129,7 +132,9 @@ function showSavePopup(word, sourceLanguage, context, range, rectIndex) {
 
     try {
       if (!wordId) {
-        const result = await chrome.runtime.sendMessage({ type: "save-word", word, sourceLanguage, context });
+        const result = await chrome.runtime.sendMessage({
+          type: "save-word", word, sourceLanguage, ...sentenceSelection,
+        });
         if (!result?.ok) {
           throw new Error("Word save request failed");
         }

@@ -48,6 +48,8 @@ async function saveWord(message) {
       word: message.word,
       source_language: message.sourceLanguage,
       context: message.context,
+      context_words: message.contextWords,
+      word_position: message.wordPosition,
     }),
   });
   if (response.status !== 201) {
