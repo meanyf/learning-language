@@ -1,4 +1,5 @@
 from backend.db.word_sets import find_word_set_words, find_word_sets, insert_word_set, insert_word_set_item
+from backend.services.pronunciations import get_pronunciations
 
 
 class WordSetNotFound(LookupError):
@@ -25,8 +26,10 @@ def add_word_to_set(set_id: int, word_id: int) -> None:
 
 
 def get_word_set_words(set_id: int) -> list[dict[str, int | str | None]]:
-    """Получить сохранённые слова набора."""
+    """Получить сохранённые слова набора с транскрипциями."""
     words = find_word_set_words(set_id)
     if words is None:
         raise WordSetNotFound(set_id)
-    return [dict(word) for word in words]
+    keys = [(word["source_language"].lower(), word["lemma"] or word["word"]) for word in words]
+    pronunciations = get_pronunciations(set(keys))
+    return [dict(word, ipa=pronunciations.get(key)) for word, key in zip(words, keys, strict=True)]

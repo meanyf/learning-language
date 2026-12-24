@@ -52,3 +52,4 @@ class WordSetWord(WordTranslation):
     id: int
     word: str
     source_language: str
+    ipa: str | None = None
