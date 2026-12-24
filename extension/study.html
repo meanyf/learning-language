@@ -20,7 +20,11 @@
 
     <section id="study" aria-label="Карточка для изучения" hidden>
       <article class="card">
-        <h2 id="term"></h2>
+        <div class="card-heading">
+          <h2 id="term"></h2>
+          <button id="speak" type="button" aria-label="Произнести слово" title="Произнести слово">🔊</button>
+        </div>
+        <p id="speech-status" role="status" hidden></p>
         <button id="reveal" type="button" aria-controls="answer" aria-expanded="false">Показать перевод</button>
         <div id="answer" hidden>
           <p id="translation"></p>

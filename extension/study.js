@@ -3,6 +3,8 @@ const statusMessage = document.querySelector("#status");
 const retryButton = document.querySelector("#retry");
 const study = document.querySelector("#study");
 const term = document.querySelector("#term");
+const speakButton = document.querySelector("#speak");
+const speechStatus = document.querySelector("#speech-status");
 const revealButton = document.querySelector("#reveal");
 const answer = document.querySelector("#answer");
 const translation = document.querySelector("#translation");
@@ -16,6 +18,40 @@ const nextButton = document.querySelector("#next");
 let cards = [];
 let currentIndex = 0;
 let loadId = 0;
+let utterance = null;
+
+speakButton.hidden = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+
+function stopSpeech() {
+  if (utterance) {
+    utterance = null;
+    window.speechSynthesis.cancel();
+  }
+  speechStatus.hidden = true;
+  speechStatus.textContent = "";
+}
+
+function speakTerm() {
+  stopSpeech();
+  const speech = new SpeechSynthesisUtterance(term.textContent);
+  speech.lang = term.lang === "und" ? navigator.language : term.lang;
+  speech.onend = () => {
+    if (utterance === speech) {
+      utterance = null;
+    }
+  };
+  speech.onerror = (event) => {
+    if (utterance === speech) {
+      utterance = null;
+      speechStatus.hidden = false;
+      speechStatus.textContent = event.error === "language-unavailable" || event.error === "voice-unavailable"
+        ? "В Chrome нет доступного голоса для этого языка."
+        : "Не удалось произнести слово.";
+    }
+  };
+  utterance = speech;
+  window.speechSynthesis.speak(speech);
+}
 
 function showStatus(message, retry = null) {
   statusMessage.textContent = message;
@@ -31,6 +67,7 @@ function showAnswer(visible) {
 
 function showCard() {
   const card = cards[currentIndex];
+  stopSpeech();
   showAnswer(false);
   term.textContent = card.lemma || card.word;
   term.lang = card.source_language;
@@ -47,6 +84,7 @@ function showCard() {
 
 async function loadCards() {
   const requestId = ++loadId;
+  stopSpeech();
   study.hidden = true;
   if (!setSelect.value) {
     showStatus("");
@@ -100,6 +138,7 @@ async function loadSets() {
 }
 
 setSelect.addEventListener("change", loadCards);
+speakButton.addEventListener("click", speakTerm);
 revealButton.addEventListener("click", () => showAnswer(answer.hidden));
 previousButton.addEventListener("click", () => {
   currentIndex -= 1;

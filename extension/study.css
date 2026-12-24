@@ -41,7 +41,10 @@ button:focus-visible, select:focus-visible { outline: 2px solid #1d4ed8; outline
   overflow-wrap: anywhere;
 }
 
-#term { margin: 0 0 16px; font-size: clamp(24px, 6vw, 36px); line-height: 1.2; }
+.card-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+#term { min-width: 0; margin: 0; font-size: clamp(24px, 6vw, 36px); line-height: 1.2; }
+#speak { flex-shrink: 0; min-width: 44px; padding: 6px; }
+#speech-status { margin: 0 0 16px; color: #475569; }
 #reveal { color: #fff; background: #1d4ed8; border-color: #1d4ed8; font-weight: 600; }
 #translation { margin: 18px 0 0; font-size: 22px; }
 
