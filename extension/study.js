@@ -3,6 +3,7 @@ const statusMessage = document.querySelector("#status");
 const retryButton = document.querySelector("#retry");
 const study = document.querySelector("#study");
 const term = document.querySelector("#term");
+const ipa = document.querySelector("#ipa");
 const speakButton = document.querySelector("#speak");
 const speechStatus = document.querySelector("#speech-status");
 const revealButton = document.querySelector("#reveal");
@@ -71,6 +72,8 @@ function showCard() {
   showAnswer(false);
   term.textContent = card.lemma || card.word;
   term.lang = card.source_language;
+  ipa.textContent = card.ipa ? `/${card.ipa}/` : "";
+  ipa.hidden = !card.ipa;
   translation.textContent = card.translation ?? "Перевод пока недоступен.";
   exampleText.textContent = card.example ?? card.context ?? "";
   exampleText.lang = card.source_language;
