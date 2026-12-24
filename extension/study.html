@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Изучение слов · Word Click</title>
+  <link rel="stylesheet" href="study.css">
+  <script src="study.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Изучение слов</h1>
+    <label for="word-set">Набор слов</label>
+    <select id="word-set" disabled>
+      <option value="">Выберите набор</option>
+    </select>
+
+    <p id="status" role="status"></p>
+    <button id="retry" type="button" hidden>Повторить</button>
+
+    <section id="study" aria-label="Карточка для изучения" hidden>
+      <article class="card">
+        <h2 id="term"></h2>
+        <button id="reveal" type="button" aria-controls="answer" aria-expanded="false">Показать перевод</button>
+        <div id="answer" hidden>
+          <p id="translation"></p>
+          <div id="example" hidden>
+            <p id="example-text"></p>
+            <p id="example-translation"></p>
+          </div>
+        </div>
+      </article>
+      <nav aria-label="Переключение карточек">
+        <button id="previous" type="button">Назад</button>
+        <span id="position" role="status"></span>
+        <button id="next" type="button">Дальше</button>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>

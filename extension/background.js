@@ -14,6 +14,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     case "list-word-sets":
       request = listWordSets();
       break;
+    case "list-word-set-words":
+      request = listWordSetWords(message.setId);
+      break;
     case "create-word-set":
       request = createWordSet(message.name);
       break;
@@ -87,6 +90,21 @@ async function listWordSets() {
     isValidId(set?.id) && typeof set.name === "string"
   );
   return { ok, sets };
+}
+
+async function listWordSetWords(setId) {
+  if (!isValidId(setId)) {
+    return { ok: false };
+  }
+  const response = await apiFetch(`${wordSetsUrl}/${setId}/words`);
+  if (!response.ok) {
+    return { ok: false };
+  }
+  const words = await response.json();
+  const ok = Array.isArray(words) && words.every((word) =>
+    isValidId(word?.id) && typeof word.word === "string"
+  );
+  return { ok, words };
 }
 
 async function createWordSet(name) {
