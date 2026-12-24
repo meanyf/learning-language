@@ -17,7 +17,7 @@ class WordCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_sentence_selection(self) -> "WordCreate":
-        if self.context_words is None and self.word_position is None:
+        if self.context is None and self.context_words is None and self.word_position is None:
             return self
         if self.context is None or self.context_words is None or self.word_position is None:
             raise ValueError("context, context_words and word_position are required for sentence translation.")

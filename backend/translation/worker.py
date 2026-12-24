@@ -6,8 +6,7 @@ from sqlalchemy.exc import OperationalError
 from backend.db.translations import get_saved_translation, save_translation
 from backend.services.sentence_translations import get_sentence_word_translation
 from backend.translation.queue import TRANSLATE_WORD_TASK, app
-from backend.translation.schemas import ContextualTranslation, SentenceTranslation
-from backend.translation.translator import PROVIDERS, TranslationError, translate_sentence, translate_word
+from backend.translation.translator import PROVIDERS, TranslationError, translate_sentence
 
 
 def _get_provider_api_key(provider: str) -> str:
@@ -52,7 +51,7 @@ def translate_word_task(
         if saved is not None:
             return saved
 
-    if context_words is not None or word_position is not None:
+    if context is not None or context_words is not None or word_position is not None:
         if context is None or context_words is None or word_position is None:
             raise TranslationError("Missing sentence or selected word position.")
         if not 1 <= word_position <= len(context_words) or context_words[word_position - 1] != word:
@@ -64,15 +63,14 @@ def translate_word_task(
                 api_key=_get_provider_api_key(provider),
             ),
         )
-    else:
-        result = translate_word(
-            word, source_language, target_language, provider=provider, model=model,
-            api_key=_get_provider_api_key(provider), context=context,
-        )
-    if isinstance(result, (ContextualTranslation, SentenceTranslation)):
         if word_id is not None:
             save_translation(word_id, target_language, **result.model_dump())
         return result.translation
+
+    result = translate_sentence(
+        word, [word], 1, source_language, target_language, provider=provider, model=model,
+        api_key=_get_provider_api_key(provider),
+    )
     if word_id is not None:
-        save_translation(word_id, target_language, result)
-    return result
+        save_translation(word_id, target_language, result.translation)
+    return result.translation
