@@ -43,13 +43,31 @@ function isValidId(id) {
   return Number.isSafeInteger(id) && id > 0;
 }
 
+async function getSourceLanguage({ sourceLanguage, context }) {
+  if (sourceLanguage && sourceLanguage.toLowerCase() !== "und") {
+    return sourceLanguage;
+  }
+  if (context) {
+    try {
+      const { isReliable, languages } = await chrome.i18n.detectLanguage(context);
+      if (isReliable && languages[0]?.language) {
+        return languages[0].language;
+      }
+    } catch (error) {
+      console.warn("Could not detect the source language", error);
+    }
+  }
+  return "und";
+}
+
 async function saveWord(message) {
+  const sourceLanguage = await getSourceLanguage(message);
   const response = await apiFetch(wordsUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       word: message.word,
-      source_language: message.sourceLanguage,
+      source_language: sourceLanguage,
       context: message.context,
       context_words: message.contextWords,
       word_position: message.wordPosition,
