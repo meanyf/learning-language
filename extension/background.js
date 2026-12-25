@@ -15,7 +15,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       request = listWordSets();
       break;
     case "list-word-set-words":
-      request = listWordSetWords(message.setId);
+      request = listWordSetCards(message.setId, "words");
+      break;
+    case "list-word-set-reviews":
+      request = listWordSetCards(message.setId, "reviews");
+      break;
+    case "submit-review":
+      request = submitReview(message.setId, message.wordId, message.choice);
       break;
     case "create-word-set":
       request = createWordSet(message.name);
@@ -111,19 +117,37 @@ async function listWordSets() {
   return { ok, sets };
 }
 
-async function listWordSetWords(setId) {
+async function listWordSetCards(setId, collection) {
   if (!isValidId(setId)) {
     return { ok: false };
   }
-  const response = await apiFetch(`${wordSetsUrl}/${setId}/words`);
+  const response = await apiFetch(`${wordSetsUrl}/${setId}/${collection}`);
   if (!response.ok) {
     return { ok: false };
   }
   const words = await response.json();
   const ok = Array.isArray(words) && words.every((word) =>
-    isValidId(word?.id) && typeof word.word === "string"
+    isValidId(word?.id) && typeof word.word === "string" &&
+    (collection !== "reviews" || (Array.isArray(word.review_options) && word.review_options.length > 0 &&
+      word.review_options.every(isReviewChoice)))
   );
   return { ok, words };
+}
+
+function isReviewChoice(choice) {
+  return choice === "learned" || (Number.isSafeInteger(choice) && choice > 0);
+}
+
+async function submitReview(setId, wordId, choice) {
+  if (!isValidId(setId) || !isValidId(wordId) || !isReviewChoice(choice)) {
+    return { ok: false };
+  }
+  const response = await apiFetch(`${wordSetsUrl}/${setId}/words/${wordId}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ choice }),
+  });
+  return { ok: response.ok, stale: response.status === 404 || response.status === 409 };
 }
 
 async function createWordSet(name) {

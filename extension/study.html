@@ -15,6 +15,11 @@
       <option value="">Выберите набор</option>
     </select>
 
+    <div id="study-mode" role="group" aria-label="Режим изучения" hidden>
+      <button id="all-mode" type="button" aria-pressed="true">Все карточки</button>
+      <button id="review-mode" type="button" aria-pressed="false">Повторить</button>
+    </div>
+
     <p id="status" role="status"></p>
     <button id="retry" type="button" hidden>Повторить</button>
 
@@ -34,6 +39,10 @@
           <div id="example" hidden>
             <p id="example-text"></p>
             <p id="example-translation"></p>
+          </div>
+          <div id="review-controls" hidden>
+            <fieldset id="review-options" aria-label="Когда повторить"></fieldset>
+            <p id="review-status" role="status"></p>
           </div>
         </div>
       </article>

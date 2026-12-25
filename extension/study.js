@@ -1,4 +1,7 @@
 const setSelect = document.querySelector("#word-set");
+const modeControls = document.querySelector("#study-mode");
+const allModeButton = document.querySelector("#all-mode");
+const reviewModeButton = document.querySelector("#review-mode");
 const statusMessage = document.querySelector("#status");
 const retryButton = document.querySelector("#retry");
 const study = document.querySelector("#study");
@@ -12,6 +15,9 @@ const translation = document.querySelector("#translation");
 const example = document.querySelector("#example");
 const exampleText = document.querySelector("#example-text");
 const exampleTranslation = document.querySelector("#example-translation");
+const reviewControls = document.querySelector("#review-controls");
+const reviewOptions = document.querySelector("#review-options");
+const reviewStatus = document.querySelector("#review-status");
 const position = document.querySelector("#position");
 const previousButton = document.querySelector("#previous");
 const nextButton = document.querySelector("#next");
@@ -20,6 +26,7 @@ let cards = [];
 let currentIndex = 0;
 let loadId = 0;
 let utterance = null;
+let reviewMode = false;
 
 speakButton.hidden = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
 
@@ -82,13 +89,88 @@ function showCard() {
   position.textContent = `${currentIndex + 1} из ${cards.length}`;
   previousButton.disabled = currentIndex === 0;
   nextButton.disabled = currentIndex === cards.length - 1;
+  previousButton.hidden = reviewMode;
+  nextButton.hidden = reviewMode;
+  reviewControls.hidden = !reviewMode;
+  reviewOptions.disabled = false;
+  reviewStatus.textContent = "";
+  if (reviewMode) {
+    renderReviewOptions(card);
+  }
   study.hidden = false;
+}
+
+function renderReviewOptions(card) {
+  const finalReview = card.review_options.includes("learned");
+  reviewOptions.replaceChildren(...card.review_options.map((choice) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    if (choice === "learned") {
+      button.textContent = "Выучено";
+    } else if (choice === 1) {
+      button.textContent = finalReview ? "Повторить завтра" : "Через 1 день";
+    } else {
+      button.textContent = `Через ${choice} ${choice === 3 ? "дня" : "дней"}`;
+    }
+    button.addEventListener("click", () => submitCardReview(card.id, choice));
+    return button;
+  }));
+}
+
+async function submitCardReview(wordId, choice) {
+  if (reviewOptions.disabled) {
+    return;
+  }
+  const requestId = loadId;
+  reviewOptions.disabled = true;
+  reviewStatus.textContent = "Сохраняем ответ…";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      type: "submit-review", setId: Number(setSelect.value), wordId, choice,
+    });
+    if (requestId !== loadId) {
+      return;
+    }
+    if (result?.stale) {
+      await loadCards();
+      return;
+    }
+    if (!result?.ok) {
+      throw new Error("Review request failed");
+    }
+    currentIndex += 1;
+    if (currentIndex < cards.length) {
+      showCard();
+      revealButton.focus();
+    } else {
+      stopSpeech();
+      study.hidden = true;
+      showStatus("На сегодня всё повторено.");
+      reviewModeButton.focus();
+    }
+  } catch {
+    if (requestId === loadId) {
+      reviewStatus.textContent = "Не удалось сохранить ответ. Попробуйте ещё раз.";
+      reviewOptions.disabled = false;
+    }
+  }
+}
+
+function setReviewMode(enabled) {
+  if (reviewMode === enabled) {
+    return;
+  }
+  reviewMode = enabled;
+  allModeButton.setAttribute("aria-pressed", String(!enabled));
+  reviewModeButton.setAttribute("aria-pressed", String(enabled));
+  void loadCards();
 }
 
 async function loadCards() {
   const requestId = ++loadId;
   stopSpeech();
   study.hidden = true;
+  modeControls.hidden = !setSelect.value;
   if (!setSelect.value) {
     showStatus("");
     return;
@@ -96,7 +178,10 @@ async function loadCards() {
 
   showStatus("Загружаем карточки…");
   try {
-    const result = await chrome.runtime.sendMessage({ type: "list-word-set-words", setId: Number(setSelect.value) });
+    const result = await chrome.runtime.sendMessage({
+      type: reviewMode ? "list-word-set-reviews" : "list-word-set-words",
+      setId: Number(setSelect.value),
+    });
     if (requestId !== loadId) {
       return;
     }
@@ -104,7 +189,7 @@ async function loadCards() {
       throw new Error("Word set request failed");
     }
     if (result.words.length === 0) {
-      showStatus("В этом наборе пока нет слов.");
+      showStatus(reviewMode ? "Сейчас нет карточек для повторения." : "В этом наборе пока нет слов.");
       return;
     }
     cards = result.words;
@@ -141,6 +226,8 @@ async function loadSets() {
 }
 
 setSelect.addEventListener("change", loadCards);
+allModeButton.addEventListener("click", () => setReviewMode(false));
+reviewModeButton.addEventListener("click", () => setReviewMode(true));
 speakButton.addEventListener("click", speakTerm);
 revealButton.addEventListener("click", () => showAnswer(answer.hidden));
 previousButton.addEventListener("click", () => {
