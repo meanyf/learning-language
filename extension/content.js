@@ -117,60 +117,65 @@ function showSavePopup(word, sourceLanguage, sentenceSelection, range, rectIndex
     .word-set-picker p { font-size: 12px; color: #475569; }
   `;
 
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "Сохранить";
-  let wordId;
-  button.addEventListener("click", async (event) => {
-    if (!event.isTrusted || button.disabled) {
-      return;
-    }
+  const card = document.createElement("div");
+  card.className = "translation";
+  const status = document.createElement("p");
+  status.setAttribute("role", "status");
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.hidden = true;
+  let requestId;
 
-    button.disabled = true;
-    button.textContent = wordId ? "Переводим…" : "Сохраняем…";
+  async function loadTranslation() {
+    retry.hidden = true;
+    status.textContent = "Переводим…";
     positionSavePopup();
 
     try {
-      if (!wordId) {
+      if (!requestId) {
         const result = await chrome.runtime.sendMessage({
-          type: "save-word", word, sourceLanguage, ...sentenceSelection,
+          type: "request-translation", word, sourceLanguage, ...sentenceSelection,
         });
         if (!result?.ok) {
-          throw new Error("Word save request failed");
+          throw new Error("Could not request translation");
         }
-        wordId = result.wordId;
+        requestId = result.requestId;
       }
-      if (savePopup?.element !== popup) {
-        return;
-      }
-      if (button.parentNode === shadow) {
-        const card = document.createElement("div");
-        card.className = "translation";
-        button.replaceWith(card);
-        card.append(button, createWordSetPicker(wordId, positionSavePopup));
-      }
-      button.textContent = "Переводим…";
-      positionSavePopup();
 
-      const result = await waitForTranslation(wordId, popup);
+      const result = await waitForTranslation(requestId, popup);
       if (savePopup?.element !== popup) {
         return;
       }
-      button.replaceWith(createTranslationDetails(word, result));
+      if (result.status === "failed") {
+        requestId = undefined;
+        throw new Error("Translation failed");
+      }
+      card.replaceChildren(
+        createTranslationDetails(word, result),
+        createWordSetPicker(requestId, positionSavePopup),
+      );
     } catch {
       if (savePopup?.element !== popup) {
         return;
       }
-      button.textContent = wordId ? "Проверить перевод" : "Ошибка. Повторить";
-      button.disabled = false;
+      status.textContent = requestId ? "Перевод пока недоступен." : "Не удалось перевести слово.";
+      retry.textContent = requestId ? "Проверить перевод" : "Повторить";
+      retry.hidden = false;
     }
     positionSavePopup();
+  }
+
+  retry.addEventListener("click", (event) => {
+    if (event.isTrusted && !retry.hidden) {
+      void loadTranslation();
+    }
   });
 
-  shadow.append(style, button);
+  card.append(status, retry);
+  shadow.append(style, card);
   document.documentElement.append(popup);
   savePopup = { element: popup, range, rectIndex };
-  positionSavePopup();
+  void loadTranslation();
 }
 
 function createTranslationDetails(word, { lemma, translation, context, contextTranslation }) {
@@ -198,14 +203,14 @@ function createTranslationDetails(word, { lemma, translation, context, contextTr
   return card;
 }
 
-async function waitForTranslation(wordId, popup) {
+async function waitForTranslation(requestId, popup) {
   const deadline = Date.now() + 60000;
   while (savePopup?.element === popup && Date.now() < deadline) {
-    const result = await chrome.runtime.sendMessage({ type: "get-translation", wordId });
+    const result = await chrome.runtime.sendMessage({ type: "get-translation", requestId });
     if (!result?.ok) {
       throw new Error("Translation request failed");
     }
-    if (result.translation !== null) {
+    if (result.status !== "pending") {
       return result;
     }
     await new Promise((resolve) => setTimeout(resolve, 1000));

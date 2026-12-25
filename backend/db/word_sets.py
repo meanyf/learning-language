@@ -1,7 +1,5 @@
-from psycopg.errors import ForeignKeyViolation
 from sqlalchemy import text
-from sqlalchemy.engine import RowMapping
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.engine import Connection, RowMapping
 
 from backend.db.connection import get_engine
 
@@ -21,25 +19,15 @@ def insert_word_set(name: str) -> int:
         ).scalar_one()
 
 
-def insert_word_set_item(set_id: int, word_id: int) -> bool:
-    """Вернуть False, если набор или слово отсутствует."""
-    try:
-        with get_engine().begin() as connection:
-            connection.execute(
-                text(
-                    """
-                    INSERT INTO word_set_items (set_id, word_id)
-                    VALUES (:set_id, :word_id)
-                    ON CONFLICT (set_id, word_id) DO NOTHING
-                    """
-                ),
-                {"set_id": set_id, "word_id": word_id},
-            )
-    except IntegrityError as error:
-        if isinstance(error.orig, ForeignKeyViolation):
-            return False
-        raise
-    return True
+def insert_word_set_item(connection: Connection, set_id: int, word_id: int) -> None:
+    connection.execute(
+        text("""
+            INSERT INTO word_set_items (set_id, word_id)
+            VALUES (:set_id, :word_id)
+            ON CONFLICT (set_id, word_id) DO NOTHING
+        """),
+        {"set_id": set_id, "word_id": word_id},
+    )
 
 
 def find_word_set_words(set_id: int) -> list[RowMapping] | None:

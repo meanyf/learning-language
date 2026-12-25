@@ -6,8 +6,8 @@ from kombu.exceptions import OperationalError
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.db.connection import get_engine
-from backend.db.translations import get_unpublished_translation, mark_translation_queued
-from backend.translation.queue import TRANSLATE_WORD_TASK, app
+from backend.db.translation_requests import find_unpublished_request, mark_request_queued
+from backend.translation.queue import TRANSLATE_REQUEST_TASK, app
 
 logger = logging.getLogger(__name__)
 
@@ -15,13 +15,12 @@ logger = logging.getLogger(__name__)
 def _publish_translation() -> bool:
     """Отправить одну заявку в RabbitMQ и вернуть True после подтверждения."""
     with get_engine().begin() as connection:
-        request = get_unpublished_translation(connection)
-        if request is None:
+        request_id = find_unpublished_request(connection)
+        if request_id is None:
             return False
 
-        task_args = {key: value for key, value in request.items() if value is not None}
-        app.send_task(TRANSLATE_WORD_TASK, kwargs=task_args, retry=False, confirm_timeout=5)
-        mark_translation_queued(connection, request["word_id"], request["target_language"])
+        app.send_task(TRANSLATE_REQUEST_TASK, kwargs={"request_id": request_id}, retry=False, confirm_timeout=5)
+        mark_request_queued(connection, request_id)
     return True
 
 

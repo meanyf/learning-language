@@ -1,12 +1,10 @@
-from typing import Annotated
+from fastapi import APIRouter, HTTPException, status
 
-from fastapi import APIRouter, HTTPException, Path, status
-
-from backend.api.schemas import WordSet, WordSetCreate, WordSetWord
+from backend.api.schemas import AddTranslatedWord, CreatedId, DatabaseId, WordSet, WordSetCreate, WordSetWord
 from backend.services import word_sets
+from backend.services.translation_requests import TranslationRequestNotFound, TranslationRequestNotReady
 
 router = APIRouter(prefix="/word-sets")
-DatabaseId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 
 @router.get("")
@@ -20,12 +18,16 @@ def create_word_set(payload: WordSetCreate) -> WordSet:
     return WordSet(id=set_id, name=payload.name)
 
 
-@router.put("/{set_id}/words/{word_id}", status_code=status.HTTP_204_NO_CONTENT)
-def add_word_to_set(set_id: DatabaseId, word_id: DatabaseId) -> None:
+@router.post("/{set_id}/words")
+def save_translated_word(set_id: DatabaseId, payload: AddTranslatedWord) -> CreatedId:
     try:
-        word_sets.add_word_to_set(set_id, word_id)
-    except word_sets.WordSetItemTargetNotFound as error:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Word set or word not found") from error
+        return CreatedId(id=word_sets.add_translation_to_set(set_id, payload.request_id))
+    except TranslationRequestNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Translation request not found") from error
+    except word_sets.WordSetNotFound as error:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Word set not found") from error
+    except TranslationRequestNotReady as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Translation is not ready") from error
 
 
 @router.get("/{set_id}/words")

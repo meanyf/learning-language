@@ -1,4 +1,4 @@
-function createWordSetPicker(wordId, onResize) {
+function createWordSetPicker(requestId, onResize) {
   const picker = document.createElement("div");
   picker.className = "word-set-picker";
 
@@ -66,7 +66,7 @@ function createWordSetPicker(wordId, onResize) {
     onResize();
     try {
       const result = await chrome.runtime.sendMessage({
-        type: "add-word-to-set", setId: Number(option.value), wordId,
+        type: "add-translation-to-set", setId: Number(option.value), requestId,
       });
       if (!result?.ok) {
         throw new Error("Word set membership request failed");

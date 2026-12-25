@@ -1,12 +1,16 @@
+from psycopg.errors import ForeignKeyViolation
+from sqlalchemy.exc import IntegrityError
+
+from backend.db.connection import get_engine
+from backend.db.translation_requests import find_request, link_request_to_word
+from backend.db.translations import insert_completed_translation
 from backend.db.word_sets import find_word_set_words, find_word_sets, insert_word_set, insert_word_set_item
+from backend.db.words import insert_word
 from backend.services.pronunciations import get_pronunciations
+from backend.services.translation_requests import TranslationRequestNotFound, TranslationRequestNotReady
 
 
 class WordSetNotFound(LookupError):
-    pass
-
-
-class WordSetItemTargetNotFound(LookupError):
     pass
 
 
@@ -19,10 +23,33 @@ def create_word_set(name: str) -> int:
     return insert_word_set(name)
 
 
-def add_word_to_set(set_id: int, word_id: int) -> None:
-    """Добавить сохранённое слово в набор."""
-    if not insert_word_set_item(set_id, word_id):
-        raise WordSetItemTargetNotFound(set_id, word_id)
+def add_translation_to_set(set_id: int, request_id: int) -> int:
+    """Сохранить готовую карточку и добавить её в набор одной транзакцией."""
+    with get_engine().begin() as connection:
+        request = find_request(connection, request_id, for_update=True)
+        if request is None:
+            raise TranslationRequestNotFound(request_id)
+        if request["result"] is None:
+            raise TranslationRequestNotReady(request_id)
+
+        word_id = request["word_id"]
+        if word_id is None:
+            payload = request["payload"]
+            word_id = insert_word(
+                connection, payload["word"], payload["source_language"], payload["context"],
+                context_words=payload["context_words"], word_position=payload["word_position"],
+            )
+            insert_completed_translation(
+                connection, word_id, payload["target_language"], payload["provider"], payload["model"], request["result"],
+            )
+            link_request_to_word(connection, request_id, word_id)
+        try:
+            insert_word_set_item(connection, set_id, word_id)
+        except IntegrityError as error:
+            if isinstance(error.orig, ForeignKeyViolation):
+                raise WordSetNotFound(set_id) from error
+            raise
+    return word_id
 
 
 def get_word_set_words(set_id: int) -> list[dict[str, int | str | None]]:

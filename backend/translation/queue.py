@@ -7,7 +7,7 @@ from backend.config import ENV_FILE
 
 load_dotenv(ENV_FILE)
 
-TRANSLATE_WORD_TASK = "translation.translate_word"
+TRANSLATE_REQUEST_TASK = "translation.translate_request"
 
 app = Celery(
     "learning_language",

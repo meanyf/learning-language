@@ -3,8 +3,8 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 
+from backend.api.translation_requests import router as translation_requests_router
 from backend.api.word_sets import router as word_sets_router
-from backend.api.words import router as words_router
 from backend.translation.publisher import publish_translations
 
 
@@ -20,5 +20,5 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Word Click API", lifespan=lifespan)
-app.include_router(words_router)
 app.include_router(word_sets_router)
+app.include_router(translation_requests_router)
