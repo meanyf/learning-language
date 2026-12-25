@@ -172,5 +172,9 @@ async function addTranslationToSet(setId, requestId) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ request_id: requestId }),
   });
+  if (response.status === 404) {
+    const error = await response.json().catch(() => null);
+    return { ok: false, setMissing: error?.detail === "Word set not found" };
+  }
   return { ok: response.ok };
 }

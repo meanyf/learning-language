@@ -97,24 +97,25 @@ function showSavePopup(word, sourceLanguage, sentenceSelection, range, rectIndex
     .translation .context-translation { margin-top: 3px; color: #475569; }
     .word-set-picker {
       display: grid;
+      grid-template-columns: minmax(0, 1fr) min(108px, 42%);
       gap: 6px;
-      margin-top: 8px;
-      padding-top: 8px;
+      margin-top: 6px;
+      padding-top: 6px;
       border-top: 1px solid #e5eaf2;
     }
-    .word-set-picker > [hidden] { display: none; }
     .word-set-picker select {
       min-width: 0;
       width: 100%;
-      padding: 5px;
+      padding: 2px 4px;
       color: #172033;
       background: #fff;
       border: 1px solid #aeb9ca;
       border-radius: 6px;
-      font: inherit;
+      font: 400 12px/1.3 system-ui, sans-serif;
     }
-    .word-set-picker button { white-space: normal; }
-    .word-set-picker p { font-size: 12px; color: #475569; }
+    .word-set-picker button { padding: 3px 6px; }
+    .word-set-picker p { grid-column: 1 / -1; font-size: 12px; color: #475569; }
+    .word-set-picker p:empty { display: none; }
   `;
 
   const card = document.createElement("div");
@@ -152,7 +153,11 @@ function showSavePopup(word, sourceLanguage, sentenceSelection, range, rectIndex
       }
       card.replaceChildren(
         createTranslationDetails(word, result),
-        createWordSetPicker(requestId, positionSavePopup),
+        createWordSetPicker(requestId, positionSavePopup, () => {
+          if (savePopup?.element === popup) {
+            hideSavePopup();
+          }
+        }),
       );
     } catch {
       if (savePopup?.element !== popup) {
