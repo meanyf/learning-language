@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from psycopg.errors import ForeignKeyViolation
 from sqlalchemy.exc import IntegrityError
 
@@ -52,11 +54,13 @@ def add_translation_to_set(set_id: int, request_id: int) -> int:
     return word_id
 
 
-def get_word_set_words(set_id: int) -> list[dict[str, int | str | None]]:
+def get_word_set_words(set_id: int, *, review_at: datetime | None = None) -> list[dict[str, int | str | None]]:
     """Получить сохранённые слова набора с транскрипциями."""
-    words = find_word_set_words(set_id)
+    words = find_word_set_words(set_id, review_at=review_at)
     if words is None:
         raise WordSetNotFound(set_id)
+    if review_at is not None:
+        words = [word for word in words if word["translation"] is not None]
     keys = [(word["source_language"].lower(), word["lemma"] or word["word"]) for word in words]
     pronunciations = get_pronunciations(set(keys))
     return [dict(word, ipa=pronunciations.get(key)) for word, key in zip(words, keys, strict=True)]

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, RowMapping
 
@@ -30,7 +32,7 @@ def insert_word_set_item(connection: Connection, set_id: int, word_id: int) -> N
     )
 
 
-def find_word_set_words(set_id: int) -> list[RowMapping] | None:
+def find_word_set_words(set_id: int, *, review_at: datetime | None = None) -> list[RowMapping] | None:
     """Вернуть слова набора с переводами или None, если набор отсутствует."""
     with get_engine().connect() as connection:
         rows = connection.execute(
@@ -39,9 +41,13 @@ def find_word_set_words(set_id: int) -> list[RowMapping] | None:
                 SELECT words.id, words.word, words.source_language, words.context,
                        selected_translation.translation, selected_translation.lemma,
                        selected_translation.context_translation, selected_translation.example,
-                       selected_translation.example_translation
+                       selected_translation.example_translation, word_set_items.review_interval_days
                 FROM word_sets
                 LEFT JOIN word_set_items ON word_set_items.set_id = word_sets.id
+                    AND (CAST(:review_at AS timestamptz) IS NULL OR (
+                        word_set_items.learned_at IS NULL
+                        AND (word_set_items.next_review_at IS NULL OR word_set_items.next_review_at <= :review_at)
+                    ))
                 LEFT JOIN words ON words.id = word_set_items.word_id
                 LEFT JOIN LATERAL (
                     SELECT translation, lemma, context_translation, example, example_translation
@@ -54,7 +60,7 @@ def find_word_set_words(set_id: int) -> list[RowMapping] | None:
                 ORDER BY words.id
                 """
             ),
-            {"set_id": set_id},
+            {"set_id": set_id, "review_at": review_at},
         ).mappings().all()
     if not rows:
         return None

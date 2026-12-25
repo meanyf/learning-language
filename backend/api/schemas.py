@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import Path
@@ -64,3 +65,20 @@ class WordSetWord(WordTranslation):
     word: str
     source_language: str
     ipa: str | None = None
+
+
+ReviewChoice = Annotated[int, Field(strict=True, gt=0)] | Literal["learned"]
+
+
+class ReviewCard(WordSetWord):
+    review_options: list[ReviewChoice]
+
+
+class ReviewAnswer(BaseModel):
+    choice: ReviewChoice
+
+
+class ReviewProgress(BaseModel):
+    review_interval_days: int
+    next_review_at: datetime | None
+    learned: bool
