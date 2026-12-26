@@ -40,6 +40,9 @@ function stopSpeech() {
 }
 
 function speakTerm() {
+  if (speakButton.hidden) {
+    return;
+  }
   stopSpeech();
   const speech = new SpeechSynthesisUtterance(term.textContent);
   speech.lang = term.lang === "und" ? navigator.language : term.lang;
@@ -75,7 +78,6 @@ function showAnswer(visible) {
 
 function showCard() {
   const card = cards[currentIndex];
-  stopSpeech();
   showAnswer(false);
   term.textContent = card.lemma || card.word;
   term.lang = card.source_language;
@@ -98,6 +100,7 @@ function showCard() {
     renderReviewOptions(card);
   }
   study.hidden = false;
+  speakTerm();
 }
 
 function renderReviewOptions(card) {
