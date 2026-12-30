@@ -1,7 +1,26 @@
+x-app: &app
+  image: learning-language-app:local
+  build: .
+  pull_policy: never
+  init: true
+  restart: unless-stopped
+  environment: &app-environment
+    POSTGRES_HOST: postgres
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    CELERY_BROKER_URL: amqp://learning_language:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}@rabbitmq:5672//
+    TRANSLATION_TARGET_LANGUAGE: ${TRANSLATION_TARGET_LANGUAGE:-ru}
+    TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-gemini}
+    TRANSLATION_MODEL: ${TRANSLATION_MODEL:-gemini-3.5-flash-lite}
+  depends_on: &app-dependencies
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:17
-    pull_policy: never
+    restart: unless-stopped
     environment:
       POSTGRES_DB: learning_language
       POSTGRES_USER: learning_language
@@ -18,8 +37,11 @@ services:
 
   rabbitmq:
     image: rabbitmq:4-management
-    pull_policy: never
+    restart: unless-stopped
     hostname: learning-language-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: learning_language
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
     ports:
       - "127.0.0.1:5672:5672"
     volumes:
@@ -29,6 +51,32 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  api:
+    <<: *app
+    command: [sh, -ec, "alembic upgrade head && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=2).close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: [celery, -A, backend.translation.worker:app, worker, --loglevel=INFO, "--concurrency=${CELERY_CONCURRENCY:-2}"]
+    stop_grace_period: 60s
+    depends_on:
+      <<: *app-dependencies
+      api:
+        condition: service_healthy
+    environment:
+      <<: *app-environment
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
 
 volumes:
   postgres17_data:

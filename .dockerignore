@@ -1,0 +1,8 @@
+*
+!requirements.txt
+!alembic.ini
+!backend/
+!backend/**
+**/__pycache__/
+**/*.py[cod]
+**/.env*
