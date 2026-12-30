@@ -58,6 +58,8 @@ rsync -rltz --delay-updates --delete-delay --itemize-changes \
     --exclude='__pycache__/' --exclude='*.py[cod]' --exclude='.env*' \
     --include='/backend/***' --include='/requirements.txt' --include='/alembic.ini' \
     --include='/Dockerfile' --include='/.dockerignore' --include='/compose.yaml' \
+    --include='/extension/' --include='/extension/study.html' \
+    --include='/extension/study.css' --include='/extension/study.js' \
     --exclude='*' \
     "$project_dir/" "$target:learning-language/"
 

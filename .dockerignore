@@ -3,6 +3,11 @@
 !alembic.ini
 !backend/
 !backend/**
+!extension/
+extension/*
+!extension/study.html
+!extension/study.css
+!extension/study.js
 **/__pycache__/
 **/*.py[cod]
 **/.env*

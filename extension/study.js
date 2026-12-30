@@ -21,6 +21,7 @@ const reviewStatus = document.querySelector("#review-status");
 const position = document.querySelector("#position");
 const previousButton = document.querySelector("#previous");
 const nextButton = document.querySelector("#next");
+const inExtension = window.location.protocol === "chrome-extension:";
 
 let cards = [];
 let currentIndex = 0;
@@ -29,6 +30,24 @@ let utterance = null;
 let reviewMode = false;
 
 speakButton.hidden = !window.speechSynthesis || !window.SpeechSynthesisUtterance;
+
+async function requestStudy(message, path, dataKey) {
+  if (inExtension) {
+    return chrome.runtime.sendMessage(message);
+  }
+
+  const options = { cache: "no-store" };
+  if (message.type === "submit-review") {
+    options.method = "POST";
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify({ choice: message.choice });
+  }
+  const response = await fetch(path, options);
+  if (response.ok && dataKey) {
+    return { ok: true, [dataKey]: await response.json() };
+  }
+  return { ok: response.ok, stale: response.status === 404 || response.status === 409 };
+}
 
 function stopSpeech() {
   if (utterance) {
@@ -56,7 +75,7 @@ function speakTerm() {
       utterance = null;
       speechStatus.hidden = false;
       speechStatus.textContent = event.error === "language-unavailable" || event.error === "voice-unavailable"
-        ? "В Chrome нет доступного голоса для этого языка."
+        ? "В браузере нет доступного голоса для этого языка."
         : "Не удалось произнести слово.";
     }
   };
@@ -128,9 +147,10 @@ async function submitCardReview(wordId, choice) {
   reviewOptions.disabled = true;
   reviewStatus.textContent = "Сохраняем ответ…";
   try {
-    const result = await chrome.runtime.sendMessage({
-      type: "submit-review", setId: Number(setSelect.value), wordId, choice,
-    });
+    const setId = Number(setSelect.value);
+    const result = await requestStudy(
+      { type: "submit-review", setId, wordId, choice }, `/word-sets/${setId}/words/${wordId}/review`,
+    );
     if (requestId !== loadId) {
       return;
     }
@@ -181,10 +201,11 @@ async function loadCards() {
 
   showStatus("Загружаем карточки…");
   try {
-    const result = await chrome.runtime.sendMessage({
-      type: reviewMode ? "list-word-set-reviews" : "list-word-set-words",
-      setId: Number(setSelect.value),
-    });
+    const setId = Number(setSelect.value);
+    const collection = reviewMode ? "reviews" : "words";
+    const result = await requestStudy(
+      { type: `list-word-set-${collection}`, setId }, `/word-sets/${setId}/${collection}`, "words",
+    );
     if (requestId !== loadId) {
       return;
     }
@@ -209,12 +230,12 @@ async function loadCards() {
 async function loadSets() {
   showStatus("Загружаем наборы…");
   try {
-    const result = await chrome.runtime.sendMessage({ type: "list-word-sets" });
+    const result = await requestStudy({ type: "list-word-sets" }, "/word-sets", "sets");
     if (!result?.ok) {
       throw new Error("Word sets request failed");
     }
     if (result.sets.length === 0) {
-      showStatus("Создайте набор через меню расширения.");
+      showStatus(inExtension ? "Создайте набор через меню расширения." : "Наборов пока нет.");
       return;
     }
     for (const { id, name } of result.sets) {
